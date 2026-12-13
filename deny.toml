@@ -31,7 +31,7 @@ allow = [
 confidence-threshold = 0.9
 
 [licenses.private]
-# El propio crate no se publica en crates.io: no necesita licencia declarada.
+# El propio crate (MIT, ver LICENSE) no se publica en crates.io: deny no lo revisa.
 ignore = true
 
 [bans]

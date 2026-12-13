@@ -90,3 +90,8 @@ se conservan.
 Corre con los permisos de quien desinstala, así que limpia **su** perfil. Si otros usuarios del
 mismo equipo abrieron el programa, sus preferencias quedan en sus propios perfiles; se pueden
 borrar a mano o ejecutando `impeque.exe --uninstall-cleanup` con esa cuenta.
+
+## Licencia
+
+[MIT](LICENSE). Puedes usar, copiar, modificar y distribuir el código libremente, siempre que
+incluyas el aviso de copyright. Se entrega sin garantías.

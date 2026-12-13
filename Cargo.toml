@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.88"
 description = "Limpiador liviano de archivos temporales para Windows 10 y 11"
 repository = "https://github.com/xkzu/Impeque"
+license = "MIT"
 readme = "README.md"
 publish = false
 
