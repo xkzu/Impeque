@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  quality:
+    name: Formato, lints y tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy, llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - name: Formato
+        run: cargo fmt --check
+      - name: Clippy (pedantic, sin advertencias)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests (unitarios, integración, seguridad y propiedades)
+        run: cargo test --locked
+      - name: Cobertura
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - run: >
+          cargo llvm-cov --locked --fail-under-lines 100
+          --ignore-filename-regex "(src[\\/]main\.rs|src[\\/]ui[\\/]|src[\\/]platform[\\/](elevation|recycle_bin)\.rs)"
+          --lcov --output-path lcov.info
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: lcov.info
+
+  supply-chain:
+    name: Cadena de suministro
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-deny
+      - name: Vulnerabilidades conocidas (RustSec)
+        run: cargo audit
+      - name: Licencias, crates prohibidos (red/telemetría) y fuentes
+        run: cargo deny check
+
+  secrets:
+    name: Secretos (GitLeaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release:
+    name: Build de release + MSI
+    needs: [quality, supply-chain, secrets]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compilar
+        run: cargo build --release --locked
+      - name: Instalar WiX 3 y cargo-wix
+        run: |
+          choco install wixtoolset --version=3.14.1 --no-progress -y
+          cargo install cargo-wix --locked
+      - name: MSI (español e inglés)
+        run: |
+          cargo wix --no-build --nocapture --culture es-ES -L "-sice:ICE38" -L "-sice:ICE43" -L "-sice:ICE57" --output target/wix/impeque-es.msi
+          cargo wix --no-build --nocapture --culture en-US -L "-sice:ICE38" -L "-sice:ICE43" -L "-sice:ICE57" --output target/wix/impeque-en.msi
+      - name: Portable y checksums
+        shell: pwsh
+        run: |
+          Compress-Archive target/release/impeque.exe target/wix/impeque-portable.zip
+          Get-ChildItem target/wix/*.msi, target/wix/*.zip | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Out-File -Encoding utf8 target/wix/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instaladores
+          path: |
+            target/wix/*.msi
+            target/wix/*.zip
+            target/wix/SHA256SUMS.txt

@@ -1,0 +1,12 @@
+title = "impeque"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Archivos generados o sin secretos"
+paths = [
+  '''target/''',
+  '''\.idea/''',
+  '''Cargo\.lock''',
+]

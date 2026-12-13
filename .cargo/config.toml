@@ -1,0 +1,4 @@
+# CRT de Visual C++ enlazado de forma estática: el .exe funciona en un Windows recién instalado
+# sin pedir el "Visual C++ Redistributable".
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

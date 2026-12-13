@@ -1,0 +1,155 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!--
+  Instalador MSI de impeque (WiX Toolset 3, generado con `cargo wix`).
+
+  - Instalación por equipo en "Archivos de programa\Impeque".
+  - Acceso directo en el menú Inicio (siempre) y en el escritorio (opcional).
+  - Entrada en "Agregar o quitar programas" con ícono y desinstalador.
+  - UpgradeCode fijo: una versión nueva reemplaza a la anterior sin duplicarse.
+
+  Los textos de los diálogos salen de la cultura que se pasa a `cargo wix -\-culture`
+  (es-ES o en-US), que WiX trae incluidas.
+
+  Compilar con `-L "-sice:ICE38" -L "-sice:ICE43" -L "-sice:ICE57"`: esos validadores no
+  consideran que InstallScope='perMachine' convierte el menú Inicio y el escritorio en los de
+  todos los usuarios, y exigen una clave en HKCU, que sería incorrecta para una instalación por
+  equipo. Es un falso positivo conocido de WiX 3.
+-->
+
+<?if $(sys.BUILDARCH) = x64 or $(sys.BUILDARCH) = arm64 ?>
+    <?define PlatformProgramFilesFolder = "ProgramFiles64Folder" ?>
+<?else ?>
+    <?define PlatformProgramFilesFolder = "ProgramFilesFolder" ?>
+<?endif ?>
+
+<Wix xmlns='http://schemas.microsoft.com/wix/2006/wi'>
+    <Product
+        Id='*'
+        Name='Impeque'
+        UpgradeCode='6F1B5E3C-6A1D-4E5B-9C49-0E2F3A7D8B11'
+        Manufacturer='impeque'
+        Language='1033'
+        Codepage='1252'
+        Version='$(var.Version)'>
+
+        <Package Id='*'
+            Keywords='Installer'
+            Description='Limpiador liviano de archivos temporales para Windows'
+            Manufacturer='impeque'
+            InstallerVersion='500'
+            Languages='1033'
+            Compressed='yes'
+            InstallScope='perMachine'
+            SummaryCodepage='1252'/>
+
+        <MajorUpgrade
+            Schedule='afterInstallInitialize'
+            DowngradeErrorMessage='Ya hay instalada una versión más nueva de [ProductName]. / A newer version of [ProductName] is already installed.'/>
+
+        <!-- Windows 10 o superior. -->
+        <Condition Message='[ProductName] requiere Windows 10 o superior. / [ProductName] requires Windows 10 or later.'>
+            <![CDATA[Installed OR VersionNT >= 603]]>
+        </Condition>
+
+        <Media Id='1' Cabinet='media1.cab' EmbedCab='yes'/>
+
+        <Directory Id='TARGETDIR' Name='SourceDir'>
+            <Directory Id='$(var.PlatformProgramFilesFolder)' Name='PFiles'>
+                <Directory Id='APPLICATIONFOLDER' Name='Impeque'>
+                    <Component Id='MainExecutable' Guid='B3B0C7E2-2F5A-4C1E-8B7D-5A9E6C4F1D22'>
+                        <File
+                            Id='TempCleanerExe'
+                            Name='impeque.exe'
+                            DiskId='1'
+                            Source='$(var.CargoTargetBinDir)\impeque.exe'
+                            KeyPath='yes'/>
+                    </Component>
+                </Directory>
+            </Directory>
+
+            <Directory Id='ProgramMenuFolder'>
+                <Component Id='StartMenuShortcut' Guid='0D5D3C51-7B0E-4F5B-A3F1-2C8E9B6A4D33'>
+                    <Shortcut
+                        Id='StartMenuShortcutLink'
+                        Name='Impeque'
+                        Description='Limpiador de archivos temporales'
+                        Target='[APPLICATIONFOLDER]impeque.exe'
+                        WorkingDirectory='APPLICATIONFOLDER'
+                        Icon='ProductICO'/>
+                    <RegistryValue Root='HKLM' Key='Software\impeque' Name='StartMenuShortcut'
+                        Type='integer' Value='1' KeyPath='yes'/>
+                </Component>
+            </Directory>
+
+            <Directory Id='DesktopFolder'>
+                <Component Id='DesktopShortcut' Guid='5E2A9C74-1F3B-4D6E-8A2C-7B9D0E1F2A44'>
+                    <Shortcut
+                        Id='DesktopShortcutLink'
+                        Name='Impeque'
+                        Description='Limpiador de archivos temporales'
+                        Target='[APPLICATIONFOLDER]impeque.exe'
+                        WorkingDirectory='APPLICATIONFOLDER'
+                        Icon='ProductICO'/>
+                    <RegistryValue Root='HKLM' Key='Software\impeque' Name='DesktopShortcut'
+                        Type='integer' Value='1' KeyPath='yes'/>
+                </Component>
+            </Directory>
+        </Directory>
+
+        <Feature
+            Id='Application'
+            Title='Impeque'
+            Description='Programa y acceso directo en el menú Inicio.'
+            Level='1'
+            ConfigurableDirectory='APPLICATIONFOLDER'
+            AllowAdvertise='no'
+            Display='expand'
+            Absent='disallow'>
+            <ComponentRef Id='MainExecutable'/>
+            <ComponentRef Id='StartMenuShortcut'/>
+
+            <Feature
+                Id='Desktop'
+                Title='Acceso directo en el escritorio / Desktop shortcut'
+                Description='Crea un acceso directo en el escritorio.'
+                Level='1'
+                Absent='allow'
+                AllowAdvertise='no'>
+                <ComponentRef Id='DesktopShortcut'/>
+            </Feature>
+        </Feature>
+
+        <!--
+          Al desinstalar se borran también las preferencias (%APPDATA%\impeque) y el log
+          (%LOCALAPPDATA%\impeque). Lo hace el propio programa con `-\-uninstall-cleanup`,
+          que valida cada carpeta antes de borrarla. Corre antes de RemoveFiles (el .exe todavía
+          existe) y con los permisos de quien desinstala (Impersonate), así que limpia su perfil.
+          No corre en una actualización: ahí las preferencias se conservan.
+          Return='ignore': si falla, la desinstalación sigue igual.
+        -->
+        <CustomAction
+            Id='PurgeUserData'
+            FileKey='TempCleanerExe'
+            ExeCommand='--uninstall-cleanup'
+            Execute='deferred'
+            Impersonate='yes'
+            Return='ignore'/>
+        <InstallExecuteSequence>
+            <Custom Action='PurgeUserData' Before='RemoveFiles'>
+                <![CDATA[REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE]]>
+            </Custom>
+        </InstallExecuteSequence>
+
+        <SetProperty Id='ARPINSTALLLOCATION' Value='[APPLICATIONFOLDER]' After='CostFinalize'/>
+        <Icon Id='ProductICO' SourceFile='assets\icon.ico'/>
+        <Property Id='ARPPRODUCTICON' Value='ProductICO'/>
+        <Property Id='ARPNOMODIFY' Value='1'/>
+
+        <UI>
+            <UIRef Id='WixUI_FeatureTree'/>
+            <!-- Sin acuerdo de licencia: se salta ese diálogo. -->
+            <Publish Dialog='WelcomeDlg' Control='Next' Event='NewDialog' Value='CustomizeDlg' Order='99'>1</Publish>
+            <Publish Dialog='CustomizeDlg' Control='Back' Event='NewDialog' Value='WelcomeDlg' Order='99'>1</Publish>
+        </UI>
+    </Product>
+</Wix>
