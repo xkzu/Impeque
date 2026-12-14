@@ -75,7 +75,11 @@ La versión vive **solo** en `Cargo.toml`. `resources.rc` es una plantilla (`@VE
 del `.exe` siempre coinciden con el MSI. Antes estaba escrita a mano y se habría desfasado en la
 primera actualización (corregido el 2026-12-13).
 
-## Estado y pendientes (al 2026-12-14)
+## Estado y pendientes (al cierre del 2026-12-14)
+
+**Siguiente paso:** el PR #5 `dev` → `main` (https://github.com/xkzu/Impeque/pull/5) lleva la
+versión 0.1.1 y el idioma de Windows al primer arranque. Álvaro ya aprobó mergearlo y publicar
+el release v0.1.1 con el procedimiento de abajo, cuando los 4 checks estén en verde.
 
 Repo: https://github.com/xkzu/Impeque — **release v0.1.0 publicado**
 (https://github.com/xkzu/Impeque/releases/tag/v0.1.0): tag anotado sobre `949ee44` (merge del
@@ -200,6 +204,6 @@ certificado. Opciones evaluadas:
   a nombre de Álvaro, firma vía SimplySign (más difícil de automatizar en CI).
 - Azure Artifact Signing no sirve: para personas, solo EE. UU. y Canadá.
 
-**En `dev`, aún no en `main`:** idioma de Windows en el primer arranque (`Lang::from_windows_langid`:
+**En `dev` (versión 0.1.1), aún no en `main`:** idioma de Windows en el primer arranque (`Lang::from_windows_langid`:
 Windows en español → ES; cualquier otro → EN; lo guardado manda). Probado en vivo: con Windows
 en-US y sin preferencias abre en inglés; tras elegir ES y cerrar, reabre en español.
