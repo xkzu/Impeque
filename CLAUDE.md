@@ -123,6 +123,13 @@ eligió Rust por eso. Medido en reposo, promedio de corridas en caliente, GPU NV
 | + bloques de GPU de 4–16 MiB (respaldo DX12) | 106 MB | 114 MB | 20 | 8,75 MB |
 | **OpenGL (glow) con sonda (actual)** | **77 MB** | **77 MB** | **12** | **9,01 MB** |
 
+Lo que muestra el Administrador de tareas (working set privado, en caliente): **~44 MB**; el
+resto del Working Set son páginas de DLL compartidas. Casi todo es el driver OpenGL de NVIDIA
+(`nvoglv64.dll`, `nvgpucomp64.dll`). **Álvaro decidió (2026-12-14) que este es el punto final:**
+la única palanca grande restante sería dibujar por CPU sin GPU (estimado 15–25 MB, sin medir;
+egui no trae backend por software oficial) y no se hará por ahora. Recortar el working set en
+reposo (`EmptyWorkingSet`) se descartó por cosmético.
+
 Después de analizar (en caliente): glow 85 / 82 MB; DX12 110 / 116; la versión original 163 / 372.
 La primera apertura tras compilar pesa ~140 MB (el driver arma su caché de shaders). CPU en
 reposo: 0–16 ms en 30 s (un tick del reloj de Windows), igual con o sin sonda.
