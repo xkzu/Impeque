@@ -168,8 +168,30 @@ Cómo regenerar los MSI de prueba: `cargo wix` con el `.exe` actual (ver README)
 Cargo.lock`.
 
 **Pendientes:** probar en un equipo sin driver OpenGL (Windows Sandbox: no está habilitado,
-requiere admin y reinicio); firma de código (SmartScreen); la limpieza al
+requiere admin y reinicio); la limpieza al
 desinstalar solo cubre el perfil de quien desinstala (ver README); renombrar la carpeta local.
+
+**Firma de código: sin firmar por ahora (decisión de Álvaro, 2026-12-14).** No afecta el
+funcionamiento; el costo es fricción: aviso de SmartScreen, UAC con "Editor desconocido", más
+falsos positivos de antivirus y, con Smart App Control activo en Windows 11, posible bloqueo.
+Se puede agregar en cualquier release sin romper actualizaciones (el MSI se reemplaza por
+`UpgradeCode`, no por la firma); solo se reinicia la reputación de SmartScreen al cambiar de
+certificado. Opciones evaluadas:
+- **SignPath Foundation (gratis, recomendado para empezar).** Condiciones en
+  https://signpath.org/terms: licencia OSI sin componentes propietarios, build verificable en
+  GitHub Actions (runners de GitHub), 2FA en GitHub y SignPath, **aprobación manual de cada
+  release**, y una página "Code signing policy" enlazada desde el README y los releases con la
+  atribución literal "Free code signing provided by [SignPath.io](https://about.signpath.io),
+  certificate by [SignPath Foundation](https://signpath.org)", los roles (autores, revisores,
+  aprobadores) y la frase de privacidad "This program will not transfer any information to
+  other networked systems unless specifically requested by the user or the person installing
+  or operating it". El editor que muestra Windows es "SignPath Foundation". Integración:
+  `actions/upload-artifact` + `signpath/github-action-submit-signing-request@v3` con
+  `organization-id`, `project-slug`, `signing-policy-slug`, `github-artifact-id` y el secreto
+  `SIGNPATH_API_TOKEN`. La postulación (https://signpath.org/apply) la envía Álvaro.
+- **Certum Open Source Code Signing en la nube:** ~49 €/año (~$50.000–65.000 CLP con impuestos),
+  a nombre de Álvaro, firma vía SimplySign (más difícil de automatizar en CI).
+- Azure Artifact Signing no sirve: para personas, solo EE. UU. y Canadá.
 
 **En `dev`, aún no en `main`:** idioma de Windows en el primer arranque (`Lang::from_windows_langid`:
 Windows en español → ES; cualquier otro → EN; lo guardado manda). Probado en vivo: con Windows
