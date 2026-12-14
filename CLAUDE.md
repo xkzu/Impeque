@@ -132,16 +132,24 @@ Cómo se midió: `Process.WorkingSet64` y `PrivateMemorySize64` a los 6 s de abr
 los 10 s siguientes, 3 corridas por versión. Las ventanas de prueba se abren en el monitor
 secundario (Álvaro trabaja en el principal) y se capturan con `PrintWindow`.
 
-**Falta, necesita UAC (Álvaro aprueba):**
-1. Actualización 0.1.0 → 0.1.1 con los MSI ya armados en el scratchpad de la sesión
-   (`...\scratchpad\upgrade\impeque-0.1.0.msi` y `impeque-0.1.1.msi`; si se borró, se
-   regeneran subiendo la versión en `Cargo.toml` y corriendo `cargo wix`). Esperado: una sola
-   entrada en Agregar o quitar programas, preferencias intactas (la acción `PurgeUserData` no
-   corre al actualizar: `MajorUpgrade` con `afterInstallInitialize` y la condición
-   `NOT UPGRADINGPRODUCTCODE`). Luego desinstalar y verificar que no queda nada.
-2. "Reiniciar como administrador": aparece UAC y se habilitan Temporales de Windows y Prefetch
-   (solo analizar, no limpiar).
-3. Instalar también el MSI en inglés (nunca se instaló).
+**Pruebas con UAC, hechas el 2026-12-13 con el código de `4d8cea2` (OpenGL):**
+1. Instalar 0.1.0 (MSI español): una entrada, `.exe` 0.1.0, acceso directo en el menú Inicio.
+   Abierta con `explorer.exe <lnk>`, el tema Claro se guardó en el `%APPDATA%` real.
+2. Actualizar a 0.1.1 (versión subida solo para la prueba, sin commit): una sola entrada
+   (0.1.1), `.exe` 0.1.1 (confirma que `build.rs` toma la versión de `Cargo.toml`),
+   preferencias intactas y `PurgeUserData` saltada ("condition is false").
+3. "Reiniciar como administrador": UAC, se cierra la instancia normal y abre la elevada
+   ("administrador: true"); Temporales de Windows y Prefetch habilitados. Álvaro pulsó
+   Analizar a mano: una ventana elevada no acepta UI Automation, `PrintWindow` ni cierre desde
+   un proceso sin elevar (hay que capturarla con `CopyFromScreen`).
+4. Desinstalar: `PurgeUserData` corre; no queda entrada, carpeta, acceso directo, clave
+   `HKLM\Software\impeque` ni preferencias.
+5. MSI en inglés: instala (ProductLanguage 1033), la app abre y desinstala limpio. La app abre
+   en español: el idioma es una preferencia propia y no depende del MSI.
+
+Cómo regenerar los MSI de prueba: `cargo wix` con el `.exe` actual (ver README); para la
+0.1.1, subir la versión en `Cargo.toml`, compilar, `cargo wix` y `git checkout -- Cargo.toml
+Cargo.lock`.
 
 **Después:** tag y release v0.1.0 en GitHub; Windows Sandbox (no está habilitado: requiere
 admin y reinicio, opcional); firma de código (SmartScreen); proteger `main`; la limpieza al
