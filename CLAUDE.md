@@ -75,15 +75,23 @@ La versión vive **solo** en `Cargo.toml`. `resources.rc` es una plantilla (`@VE
 del `.exe` siempre coinciden con el MSI. Antes estaba escrita a mano y se habría desfasado en la
 primera actualización (corregido el 2026-12-13).
 
-## Estado y pendientes (al 2026-12-13, fin de sesión)
+## Estado y pendientes (al 2026-12-14)
 
-Repo: https://github.com/xkzu/Impeque — `main` = `eb44c92` (licencia MIT). Dependabot abrió los
-PR #1, #2 y #3 (acciones de GitHub): los decide Álvaro, no se mergean solos.
+Repo: https://github.com/xkzu/Impeque — **release v0.1.0 publicado**
+(https://github.com/xkzu/Impeque/releases/tag/v0.1.0): tag anotado sobre `949ee44` (merge del
+PR #4 `dev` → `main`), con los dos MSI, el portable y `SHA256SUMS.txt` tomados del CI de `main`.
+Antes de publicar: sumas verificadas, Defender sin amenazas, el `.exe` dice 0.1.0 y el portable
+abre con OpenGL en 77 MB. Después de publicar se bajaron los archivos del release y las sumas
+coinciden.
 
-**En `dev` local, sin push:** dos commits sobre `eb44c92`: la versión del `.exe` desde
-`Cargo.toml` y la reducción de memoria con OpenGL (ver abajo). fmt, clippy, los 84 tests,
-cobertura 100 %, `cargo audit` y `cargo deny` pasan. Pushear y promover a `main` cuando Álvaro
-lo pida.
+Los PR de Dependabot #1, #2 y #3 (checkout v7, upload-artifact v7, gitleaks-action v3) se
+mergearon en `dev` por encargo de Álvaro antes de promover: solo suben la versión de la acción
+y su CI pasó los 4 jobs.
+
+Cómo se publica un release (no hay workflow de tags): mergear `dev` → `main` con merge commit
+(no squash, para que no diverjan), esperar el CI de `main`, `gh run download <run> --name
+instaladores`, verificar `SHA256SUMS.txt`, `git tag -a vX.Y.Z <sha>` + push, y `gh release
+create vX.Y.Z --verify-tag` con los cuatro archivos.
 
 **Validación previa al release v0.1.0 ya hecha (2026-12-13):**
 - Artefactos del CI: SHA-256 coinciden con `SHA256SUMS.txt`; el portable abre.
@@ -151,6 +159,7 @@ Cómo regenerar los MSI de prueba: `cargo wix` con el `.exe` actual (ver README)
 0.1.1, subir la versión en `Cargo.toml`, compilar, `cargo wix` y `git checkout -- Cargo.toml
 Cargo.lock`.
 
-**Después:** tag y release v0.1.0 en GitHub; Windows Sandbox (no está habilitado: requiere
-admin y reinicio, opcional); firma de código (SmartScreen); proteger `main`; la limpieza al
+**Pendientes:** probar en un equipo sin driver OpenGL (Windows Sandbox: no está habilitado,
+requiere admin y reinicio); que la app tome el idioma de Windows la primera vez (hoy abre en
+español aunque se instale el MSI en inglés); firma de código (SmartScreen); proteger `main`; la limpieza al
 desinstalar solo cubre el perfil de quien desinstala (ver README); renombrar la carpeta local.
