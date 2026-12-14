@@ -75,15 +75,34 @@ La versión vive **solo** en `Cargo.toml`. `resources.rc` es una plantilla (`@VE
 del `.exe` siempre coinciden con el MSI. Antes estaba escrita a mano y se habría desfasado en la
 primera actualización (corregido el 2026-12-13).
 
-## Estado y pendientes (al 2026-12-13, fin de sesión)
+## Estado y pendientes (al cierre del 2026-12-14)
 
-Repo: https://github.com/xkzu/Impeque — `main` = `eb44c92` (licencia MIT). Dependabot abrió los
-PR #1, #2 y #3 (acciones de GitHub): los decide Álvaro, no se mergean solos.
+**Siguiente paso:** el PR #5 `dev` → `main` (https://github.com/xkzu/Impeque/pull/5) lleva la
+versión 0.1.1 y el idioma de Windows al primer arranque. Álvaro ya aprobó mergearlo y publicar
+el release v0.1.1 con el procedimiento de abajo, cuando los 4 checks estén en verde.
 
-**En `dev` local, sin push:** dos commits sobre `eb44c92`: la versión del `.exe` desde
-`Cargo.toml` y la reducción de memoria con OpenGL (ver abajo). fmt, clippy, los 84 tests,
-cobertura 100 %, `cargo audit` y `cargo deny` pasan. Pushear y promover a `main` cuando Álvaro
-lo pida.
+Repo: https://github.com/xkzu/Impeque — **release v0.1.0 publicado**
+(https://github.com/xkzu/Impeque/releases/tag/v0.1.0): tag anotado sobre `949ee44` (merge del
+PR #4 `dev` → `main`), con los dos MSI, el portable y `SHA256SUMS.txt` tomados del CI de `main`.
+Antes de publicar: sumas verificadas, Defender sin amenazas, el `.exe` dice 0.1.0 y el portable
+abre con OpenGL en 77 MB. Después de publicar se bajaron los archivos del release y las sumas
+coinciden.
+
+Los PR de Dependabot #1, #2 y #3 (checkout v7, upload-artifact v7, gitleaks-action v3) se
+mergearon en `dev` por encargo de Álvaro antes de promover: solo suben la versión de la acción
+y su CI pasó los 4 jobs.
+
+**`main` protegida (2026-12-14):** solo entra por PR (0 aprobaciones, para poder mergear los
+propios), con los 4 checks del CI en verde (`Formato, lints y tests`, `Cadena de suministro`,
+`Secretos (GitLeaks)`, `Build de release + MSI`); sin force-push ni borrado, y vale también para
+administradores. Sin "rama al día" (strict): al mergear con merge commit, `dev` nunca contiene
+el commit de merge de `main` y esa regla bloquearía cada promoción. Si se renombra un job del
+CI, hay que actualizar la protección o los PR quedan esperando un check que ya no existe.
+
+Cómo se publica un release (no hay workflow de tags): mergear `dev` → `main` con merge commit
+(no squash, para que no diverjan), esperar el CI de `main`, `gh run download <run> --name
+instaladores`, verificar `SHA256SUMS.txt`, `git tag -a vX.Y.Z <sha>` + push, y `gh release
+create vX.Y.Z --verify-tag` con los cuatro archivos.
 
 **Validación previa al release v0.1.0 ya hecha (2026-12-13):**
 - Artefactos del CI: SHA-256 coinciden con `SHA256SUMS.txt`; el portable abre.
@@ -107,6 +126,13 @@ eligió Rust por eso. Medido en reposo, promedio de corridas en caliente, GPU NV
 | + heap de 4096 descriptores (no 1.000.000) | 106 MB | 117 MB | 20 | 8,75 MB |
 | + bloques de GPU de 4–16 MiB (respaldo DX12) | 106 MB | 114 MB | 20 | 8,75 MB |
 | **OpenGL (glow) con sonda (actual)** | **77 MB** | **77 MB** | **12** | **9,01 MB** |
+
+Lo que muestra el Administrador de tareas (working set privado, en caliente): **~44 MB**; el
+resto del Working Set son páginas de DLL compartidas. Casi todo es el driver OpenGL de NVIDIA
+(`nvoglv64.dll`, `nvgpucomp64.dll`). **Álvaro decidió (2026-12-14) que este es el punto final:**
+la única palanca grande restante sería dibujar por CPU sin GPU (estimado 15–25 MB, sin medir;
+egui no trae backend por software oficial) y no se hará por ahora. Recortar el working set en
+reposo (`EmptyWorkingSet`) se descartó por cosmético.
 
 Después de analizar (en caliente): glow 85 / 82 MB; DX12 110 / 116; la versión original 163 / 372.
 La primera apertura tras compilar pesa ~140 MB (el driver arma su caché de shaders). CPU en
@@ -145,12 +171,39 @@ secundario (Álvaro trabaja en el principal) y se capturan con `PrintWindow`.
 4. Desinstalar: `PurgeUserData` corre; no queda entrada, carpeta, acceso directo, clave
    `HKLM\Software\impeque` ni preferencias.
 5. MSI en inglés: instala (ProductLanguage 1033), la app abre y desinstala limpio. La app abre
-   en español: el idioma es una preferencia propia y no depende del MSI.
+   en español: el idioma es una preferencia propia y no depende del MSI (desde el 2026-12-14 la
+   primera vez toma el idioma de Windows).
 
 Cómo regenerar los MSI de prueba: `cargo wix` con el `.exe` actual (ver README); para la
 0.1.1, subir la versión en `Cargo.toml`, compilar, `cargo wix` y `git checkout -- Cargo.toml
 Cargo.lock`.
 
-**Después:** tag y release v0.1.0 en GitHub; Windows Sandbox (no está habilitado: requiere
-admin y reinicio, opcional); firma de código (SmartScreen); proteger `main`; la limpieza al
+**Pendientes:** probar en un equipo sin driver OpenGL (Windows Sandbox: no está habilitado,
+requiere admin y reinicio); la limpieza al
 desinstalar solo cubre el perfil de quien desinstala (ver README); renombrar la carpeta local.
+
+**Firma de código: sin firmar por ahora (decisión de Álvaro, 2026-12-14).** No afecta el
+funcionamiento; el costo es fricción: aviso de SmartScreen, UAC con "Editor desconocido", más
+falsos positivos de antivirus y, con Smart App Control activo en Windows 11, posible bloqueo.
+Se puede agregar en cualquier release sin romper actualizaciones (el MSI se reemplaza por
+`UpgradeCode`, no por la firma); solo se reinicia la reputación de SmartScreen al cambiar de
+certificado. Opciones evaluadas:
+- **SignPath Foundation (gratis, recomendado para empezar).** Condiciones en
+  https://signpath.org/terms: licencia OSI sin componentes propietarios, build verificable en
+  GitHub Actions (runners de GitHub), 2FA en GitHub y SignPath, **aprobación manual de cada
+  release**, y una página "Code signing policy" enlazada desde el README y los releases con la
+  atribución literal "Free code signing provided by [SignPath.io](https://about.signpath.io),
+  certificate by [SignPath Foundation](https://signpath.org)", los roles (autores, revisores,
+  aprobadores) y la frase de privacidad "This program will not transfer any information to
+  other networked systems unless specifically requested by the user or the person installing
+  or operating it". El editor que muestra Windows es "SignPath Foundation". Integración:
+  `actions/upload-artifact` + `signpath/github-action-submit-signing-request@v3` con
+  `organization-id`, `project-slug`, `signing-policy-slug`, `github-artifact-id` y el secreto
+  `SIGNPATH_API_TOKEN`. La postulación (https://signpath.org/apply) la envía Álvaro.
+- **Certum Open Source Code Signing en la nube:** ~49 €/año (~$50.000–65.000 CLP con impuestos),
+  a nombre de Álvaro, firma vía SimplySign (más difícil de automatizar en CI).
+- Azure Artifact Signing no sirve: para personas, solo EE. UU. y Canadá.
+
+**En `dev` (versión 0.1.1), aún no en `main`:** idioma de Windows en el primer arranque (`Lang::from_windows_langid`:
+Windows en español → ES; cualquier otro → EN; lo guardado manda). Probado en vivo: con Windows
+en-US y sin preferencias abre en inglés; tras elegir ES y cerrar, reabre en español.

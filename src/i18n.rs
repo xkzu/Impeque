@@ -47,7 +47,29 @@ impl Lang {
             Self::En => "English",
         }
     }
+
+    /// Idioma del primer arranque según el idioma de la interfaz de Windows (su `LANGID`).
+    ///
+    /// Windows en español (de cualquier país) abre en español; en cualquier otro idioma, en
+    /// inglés, que es el más universal de los dos. Un `LANGID` 0 (Windows no lo informó) deja
+    /// el idioma por defecto.
+    #[must_use]
+    pub const fn from_windows_langid(langid: u16) -> Self {
+        if langid == 0 {
+            return Self::Es;
+        }
+        if langid & PRIMARY_LANGUAGE_MASK == LANG_SPANISH {
+            Self::Es
+        } else {
+            Self::En
+        }
+    }
 }
+
+/// Los 10 bits bajos de un `LANGID` son el idioma; los altos, la variante del país.
+const PRIMARY_LANGUAGE_MASK: u16 = 0x03FF;
+/// Idioma primario "español" en un `LANGID` (`LANG_SPANISH` de Windows).
+const LANG_SPANISH: u16 = 0x0A;
 
 /// Nombre y descripción de una categoría.
 #[derive(Debug)]
@@ -386,6 +408,27 @@ mod tests {
     #[test]
     fn spanish_is_the_default_language() {
         assert_eq!(Lang::default(), Lang::Es);
+    }
+
+    #[test]
+    fn windows_in_spanish_starts_in_spanish() {
+        // es-ES (internacional), es-CL, es-MX, es-AR, es-419 (Latinoamérica).
+        for langid in [0x0C0A, 0x340A, 0x080A, 0x2C0A, 0x580A] {
+            assert_eq!(Lang::from_windows_langid(langid), Lang::Es, "{langid:#06X}");
+        }
+    }
+
+    #[test]
+    fn any_other_windows_language_starts_in_english() {
+        // en-US, en-GB, pt-BR, fr-FR, de-DE, ja-JP.
+        for langid in [0x0409, 0x0809, 0x0416, 0x040C, 0x0407, 0x0411] {
+            assert_eq!(Lang::from_windows_langid(langid), Lang::En, "{langid:#06X}");
+        }
+    }
+
+    #[test]
+    fn unknown_windows_language_keeps_the_default() {
+        assert_eq!(Lang::from_windows_langid(0), Lang::default());
     }
 
     #[test]
