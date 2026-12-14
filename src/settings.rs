@@ -43,6 +43,16 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Preferencias de la primera vez que se abre el programa (no hay nada guardado): las de
+    /// siempre, pero en el idioma indicado (el de Windows, ver [`Lang::from_windows_langid`]).
+    #[must_use]
+    pub fn first_run(lang: Lang) -> Self {
+        Self {
+            lang,
+            ..Self::default()
+        }
+    }
+
     /// Opciones de limpieza derivadas de las preferencias.
     #[must_use]
     pub const fn clean_options(&self) -> CleanOptions {
@@ -63,5 +73,18 @@ mod tests {
         assert_eq!(s.lang, Lang::Es);
         assert_eq!(s.clean_options().min_age_hours, DEFAULT_MIN_AGE_HOURS);
         assert!(MIN_AGE_CHOICES.contains(&DEFAULT_MIN_AGE_HOURS));
+    }
+
+    #[test]
+    fn first_run_only_changes_the_language() {
+        let s = Settings::first_run(Lang::En);
+        assert_eq!(s.lang, Lang::En);
+        assert_eq!(
+            Settings {
+                lang: Lang::Es,
+                ..s
+            },
+            Settings::default()
+        );
     }
 }

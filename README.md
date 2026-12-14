@@ -6,7 +6,7 @@ Limpiador liviano de archivos temporales para Windows 10 y 11, escrito en Rust.
 
 - Interfaz nativa (egui) con estilo macOS: barra con semáforos, tarjetas agrupadas e
   interruptores. Tema **oscuro** por defecto y opción de tema claro.
-- **Español** (latino neutro) por defecto e inglés.
+- **Español** (latino neutro) e inglés. La primera vez abre en el idioma de Windows (en español si Windows está en español, si no en inglés); después se puede cambiar con el selector ES/EN y queda guardado.
 - Un solo `.exe`, sin runtimes externos: ni .NET, ni Visual C++ Redistributable.
 - Sin acceso a red ni telemetría.
 - Al desinstalar no deja rastro: se borran también las preferencias y el log (ver abajo).

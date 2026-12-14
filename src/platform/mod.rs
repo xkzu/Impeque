@@ -43,6 +43,13 @@ fn known_paths_from(user_temp: PathBuf, lookup: impl Fn(&str) -> Option<OsString
     }
 }
 
+/// Idioma de la interfaz de Windows del usuario, como `LANGID` (p. ej. `0x340A` = es-CL).
+#[must_use]
+pub fn ui_language_id() -> u16 {
+    // SAFETY: no recibe parámetros ni toca memoria de quien llama; solo devuelve un número.
+    unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() }
+}
+
 /// Tamaño de una estructura Win32 como `u32`, que es lo que piden las APIs.
 fn win_size_of<T>() -> u32 {
     // Las estructuras que se pasan a Windows miden pocos bytes; nunca superan `u32::MAX`.
@@ -85,6 +92,11 @@ mod tests {
         );
         // Una ruta relativa como esta nunca pasa la validación de raíz: no se limpia nada.
         assert!(validate_root(&paths.explorer_cache, "explorer").is_err());
+    }
+
+    #[test]
+    fn windows_reports_a_ui_language() {
+        assert_ne!(ui_language_id(), 0);
     }
 
     #[test]

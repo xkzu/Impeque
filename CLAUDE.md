@@ -153,13 +153,17 @@ secundario (Álvaro trabaja en el principal) y se capturan con `PrintWindow`.
 4. Desinstalar: `PurgeUserData` corre; no queda entrada, carpeta, acceso directo, clave
    `HKLM\Software\impeque` ni preferencias.
 5. MSI en inglés: instala (ProductLanguage 1033), la app abre y desinstala limpio. La app abre
-   en español: el idioma es una preferencia propia y no depende del MSI.
+   en español: el idioma es una preferencia propia y no depende del MSI (desde el 2026-12-14 la
+   primera vez toma el idioma de Windows).
 
 Cómo regenerar los MSI de prueba: `cargo wix` con el `.exe` actual (ver README); para la
 0.1.1, subir la versión en `Cargo.toml`, compilar, `cargo wix` y `git checkout -- Cargo.toml
 Cargo.lock`.
 
 **Pendientes:** probar en un equipo sin driver OpenGL (Windows Sandbox: no está habilitado,
-requiere admin y reinicio); que la app tome el idioma de Windows la primera vez (hoy abre en
-español aunque se instale el MSI en inglés); firma de código (SmartScreen); proteger `main`; la limpieza al
+requiere admin y reinicio); firma de código (SmartScreen); proteger `main`; la limpieza al
 desinstalar solo cubre el perfil de quien desinstala (ver README); renombrar la carpeta local.
+
+**En `dev`, aún no en `main`:** idioma de Windows en el primer arranque (`Lang::from_windows_langid`:
+Windows en español → ES; cualquier otro → EN; lo guardado manda). Probado en vivo: con Windows
+en-US y sin preferencias abre en inglés; tras elegir ES y cerrar, reabre en español.

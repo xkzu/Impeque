@@ -62,12 +62,15 @@ pub struct CleanerApp {
 }
 
 impl CleanerApp {
-    /// Crea la aplicación restaurando las preferencias guardadas.
+    /// Crea la aplicación restaurando las preferencias guardadas; la primera vez, toma el
+    /// idioma de Windows.
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let settings: Settings = cc
             .storage
             .and_then(|s| eframe::get_value(s, eframe::APP_KEY))
-            .unwrap_or_default();
+            .unwrap_or_else(|| {
+                Settings::first_run(Lang::from_windows_langid(platform::ui_language_id()))
+            });
         let fs: Arc<dyn impeque::fs::FileSystem> = Arc::new(platform::WindowsFileSystem);
         let categories = registry::build(
             &platform::known_paths(),
