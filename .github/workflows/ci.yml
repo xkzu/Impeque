@@ -34,7 +34,7 @@ jobs:
           tool: cargo-llvm-cov
       - run: >
           cargo llvm-cov --locked --fail-under-lines 100
-          --ignore-filename-regex "(src[\\/]main\.rs|src[\\/]ui[\\/]|src[\\/]platform[\\/](elevation|recycle_bin)\.rs)"
+          --ignore-filename-regex "(src[\\/]main\.rs|src[\\/]ui[\\/]|src[\\/]platform[\\/](elevation|opengl|recycle_bin)\.rs)"
           --lcov --output-path lcov.info
       - uses: actions/upload-artifact@v4
         with:

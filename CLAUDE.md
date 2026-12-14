@@ -46,13 +46,19 @@ src/
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo llvm-cov --ignore-filename-regex "(src[\\/]main\.rs|src[\\/]ui[\\/]|src[\\/]platform[\\/](elevation|recycle_bin)\.rs)"   # 100 %
+cargo llvm-cov --ignore-filename-regex "(src[\\/]main\.rs|src[\\/]ui[\\/]|src[\\/]platform[\\/](elevation|opengl|recycle_bin)\.rs)"   # 100 %
 cargo audit && cargo deny check
 cargo build --release && ejecutar el .exe y probar el cambio en la ventana
 ```
 
-Fuera de la cobertura: `main.rs` y `ui/` (dibujo), `platform/elevation.rs` (lanza el aviso de UAC)
-y `platform/recycle_bin.rs` (`empty` vaciaría la papelera real de quien corre los tests).
+Fuera de la cobertura: `main.rs` y `ui/` (dibujo), `platform/elevation.rs` (lanza el aviso de UAC),
+`platform/recycle_bin.rs` (`empty` vaciaría la papelera real de quien corre los tests) y
+`platform/opengl.rs` (sus ramas de error solo ocurren sin driver de video; la decisión que se
+toma con su resultado está en `renderer.rs`, al 100 %).
+
+Si la cobertura marca como no cubiertas líneas que son comentarios, hay binarios viejos en
+`target/llvm-cov-target` (p. ej. del crate cuando se llamaba `temp-cleaner`): `cargo llvm-cov
+clean` (sin `--workspace`) y volver a medir.
 
 ## Trampa al probar desde Claude Code (app de escritorio)
 
@@ -62,9 +68,81 @@ del sistema. Si se abre impeque desde esa sesión, sus preferencias quedan ahí 
 desinstalador (que mira el perfil real) "no las borra". Para probar la desinstalación, abrir el
 programa con `explorer.exe <acceso directo>`, que lo lanza fuera del paquete.
 
-## Pendientes
+## Versión
 
-- MSI probado de verdad el 2026-12-13: instalar, abrir, desinstalar, y verificado que no queda
-  nada (programa, accesos directos, registro, preferencias y log). Falta probar la actualización entre versiones y en una máquina limpia (Windows Sandbox).
-- La limpieza al desinstalar solo cubre el perfil de quien desinstala (ver README).
-- Firma de código (SmartScreen).
+La versión vive **solo** en `Cargo.toml`. `resources.rc` es una plantilla (`@VERSION@`,
+`@VERSION_COMAS@`, `@RAIZ@`) que `build.rs` completa en cada compilación, así las propiedades
+del `.exe` siempre coinciden con el MSI. Antes estaba escrita a mano y se habría desfasado en la
+primera actualización (corregido el 2026-12-13).
+
+## Estado y pendientes (al 2026-12-13, fin de sesión)
+
+Repo: https://github.com/xkzu/Impeque — `main` = `eb44c92` (licencia MIT). Dependabot abrió los
+PR #1, #2 y #3 (acciones de GitHub): los decide Álvaro, no se mergean solos.
+
+**En `dev` local, sin push:** dos commits sobre `eb44c92`: la versión del `.exe` desde
+`Cargo.toml` y la reducción de memoria con OpenGL (ver abajo). fmt, clippy, los 84 tests,
+cobertura 100 %, `cargo audit` y `cargo deny` pasan. Pushear y promover a `main` cuando Álvaro
+lo pida.
+
+**Validación previa al release v0.1.0 ya hecha (2026-12-13):**
+- Artefactos del CI: SHA-256 coinciden con `SHA256SUMS.txt`; el portable abre.
+- `dumpbin /dependents`: solo DLLs del sistema (sin VC++ Redistributable).
+- Microsoft Defender: sin amenazas en `.exe`, MSI ES/EN y portable.
+- Sin GPU: forzando WARP (render por software) analiza y limpia bien. (Esa prueba fue con wgpu
+  y todos sus backends; ahora el motor principal es OpenGL y wgpu solo trae DX12.)
+- `%TEMP%` con tildes/ñ/espacios y en ruta corta 8.3: borra lo viejo, respeta lo reciente.
+- 20.000 archivos: análisis 0,3 s, limpieza 1,7 s, la ventana nunca dejó de responder.
+- Reposo: ~16 ms de CPU cada 10 s.
+
+**Consumo de memoria (2026-12-13).** El consumo mínimo es requisito del proyecto: se
+eligió Rust por eso. Medido en reposo, promedio de corridas en caliente, GPU NVIDIA:
+
+| Versión | Working Set | Memoria privada | Hilos | `.exe` |
+|---|---|---|---|---|
+| Antes (wgpu con todos los backends) | 158 MB | 372 MB | 34 | 10,68 MB |
+| Solo backend DX12 | 166 MB | 330 MB | 20 | 9,40 MB |
+| + `MemoryHints` de bajo consumo | 106 MB | 148 MB | 20 | 9,40 MB |
+| + sin fuentes de egui (solo las de Windows) | 106 MB | 148 MB | 20 | 8,75 MB |
+| + heap de 4096 descriptores (no 1.000.000) | 106 MB | 117 MB | 20 | 8,75 MB |
+| + bloques de GPU de 4–16 MiB (respaldo DX12) | 106 MB | 114 MB | 20 | 8,75 MB |
+| **OpenGL (glow) con sonda (actual)** | **77 MB** | **77 MB** | **12** | **9,01 MB** |
+
+Después de analizar (en caliente): glow 85 / 82 MB; DX12 110 / 116; la versión original 163 / 372.
+La primera apertura tras compilar pesa ~140 MB (el driver arma su caché de shaders). CPU en
+reposo: 0–16 ms en 30 s (un tick del reloj de Windows), igual con o sin sonda.
+
+**Cómo elige el motor** (`ui::run`): `platform::probe_opengl` crea un contexto WGL de prueba en
+una ventana oculta y lee `GL_VERSION`/`GL_RENDERER`; `renderer::choose` decide (núcleo, sin
+`unsafe`, 100 % cubierto). OpenGL si es ≥ 2.0 (lo que exige egui_glow) y no es "GDI Generic"
+(el OpenGL 1.1 por software de Windows: VMs, escritorio remoto, adaptador básico). Si no,
+DX12, que sin GPU recurre a WARP (89 / 96 MB). La sonda va **antes** de eframe porque eframe
+0.38 tiene `expect`/`unwrap` en el arranque de OpenGL (p. ej. `glow_integration.rs:1266`) y con
+`panic = "abort"` no habría reintento; se reprodujo forzando un multisampling imposible. Si aun
+así eframe *devuelve* un error de OpenGL, `ui::run` reintenta con DX12.
+
+Probado en vivo: con GPU elige OpenGL y Analizar funciona; con la sonda forzada a `None` usa
+DX12 y no carga el driver OpenGL. **No probado:** un equipo real sin driver OpenGL (VM o
+escritorio remoto); conviene hacerlo en Windows Sandbox cuando se habilite.
+
+`src/ui/mod.rs` tenía BOM y tildes con doble codificación desde el primer commit (incluido el
+log "ícono inválido"); corregido en este mismo cambio.
+
+Cómo se midió: `Process.WorkingSet64` y `PrivateMemorySize64` a los 6 s de abrir, CPU durante
+los 10 s siguientes, 3 corridas por versión. Las ventanas de prueba se abren en el monitor
+secundario (Álvaro trabaja en el principal) y se capturan con `PrintWindow`.
+
+**Falta, necesita UAC (Álvaro aprueba):**
+1. Actualización 0.1.0 → 0.1.1 con los MSI ya armados en el scratchpad de la sesión
+   (`...\scratchpad\upgrade\impeque-0.1.0.msi` y `impeque-0.1.1.msi`; si se borró, se
+   regeneran subiendo la versión en `Cargo.toml` y corriendo `cargo wix`). Esperado: una sola
+   entrada en Agregar o quitar programas, preferencias intactas (la acción `PurgeUserData` no
+   corre al actualizar: `MajorUpgrade` con `afterInstallInitialize` y la condición
+   `NOT UPGRADINGPRODUCTCODE`). Luego desinstalar y verificar que no queda nada.
+2. "Reiniciar como administrador": aparece UAC y se habilitan Temporales de Windows y Prefetch
+   (solo analizar, no limpiar).
+3. Instalar también el MSI en inglés (nunca se instaló).
+
+**Después:** tag y release v0.1.0 en GitHub; Windows Sandbox (no está habilitado: requiere
+admin y reinicio, opcional); firma de código (SmartScreen); proteger `main`; la limpieza al
+desinstalar solo cubre el perfil de quien desinstala (ver README); renombrar la carpeta local.

@@ -21,5 +21,6 @@ pub mod path_guard;
 #[allow(unsafe_code)] // único módulo con FFI; cada bloque está justificado con `SAFETY:`
 pub mod platform;
 pub mod registry;
+pub mod renderer;
 pub mod settings;
 pub mod walker;

@@ -161,48 +161,49 @@ fn visuals(p: &Palette, mut v: egui::Visuals) -> egui::Visuals {
     v
 }
 
-/// Usa Segoe UI (incluida en Windows) si está disponible; si no, quedan las fuentes de egui.
-/// Las de egui siguen como respaldo para los símbolos que Segoe no trae.
+/// Nombre interno de la fuente de texto normal.
+const REGULAR: &str = "regular";
+/// Fuentes de texto en orden de preferencia; Tahoma y Arial vienen en cualquier Windows.
+const REGULAR_FILES: [&str; 3] = ["segoeui.ttf", "tahoma.ttf", "arial.ttf"];
+/// Semibold de Segoe UI; si falta, los títulos usan la fuente normal.
+const SEMIBOLD_FILES: [&str; 1] = ["seguisb.ttf"];
+/// Segoe Fluent Icons (Windows 11) o Segoe MDL2 Assets (Windows 10).
+const ICON_FILES: [&str; 2] = ["SegoeIcons.ttf", "segmdl2.ttf"];
+
+/// Usa solo fuentes que ya trae Windows: no se incrustan las de egui en el `.exe` (ahorra
+/// tamaño y memoria). La interfaz no usa símbolos fuera de Segoe UI.
 fn install_fonts(ctx: &egui::Context) {
-    let mut fonts = FontDefinitions::default();
-    let defaults = fonts
-        .families
-        .get(&FontFamily::Proportional)
-        .cloned()
-        .unwrap_or_default();
-    let regular = load_system_font("segoeui.ttf");
-    let semibold = load_system_font("seguisb.ttf");
-    let icons = load_system_font("SegoeIcons.ttf").or_else(|| load_system_font("segmdl2.ttf"));
-    let mut proportional = Vec::new();
-    if let Some(data) = regular {
-        fonts.font_data.insert("segoe".into(), Arc::new(data));
-        proportional.push("segoe".to_owned());
-    }
+    let Some(regular) = load_first(&REGULAR_FILES) else {
+        log::error!("no se encontró ninguna fuente del sistema; se mantienen las de egui");
+        return;
+    };
+    let mut fonts = FontDefinitions::empty();
+    fonts.font_data.insert(REGULAR.into(), Arc::new(regular));
     let mut strong = Vec::new();
-    if let Some(data) = semibold {
+    if let Some(data) = load_first(&SEMIBOLD_FILES) {
         fonts.font_data.insert(SEMIBOLD.into(), Arc::new(data));
         strong.push(SEMIBOLD.to_owned());
     }
-    strong.extend(proportional.iter().cloned());
-    proportional.extend(defaults.iter().cloned());
     let mut icon_family = Vec::new();
-    if let Some(data) = icons {
+    if let Some(data) = load_first(&ICON_FILES) {
         fonts.font_data.insert(ICONS.into(), Arc::new(data));
         icon_family.push(ICONS.to_owned());
     }
-    // La familia tiene que existir aunque falte la fuente: egui no admite familias vacías.
-    icon_family.extend(defaults.iter().cloned());
-    strong.extend(defaults);
-    fonts
-        .families
-        .insert(FontFamily::Proportional, proportional);
-    fonts
-        .families
-        .insert(FontFamily::Name(SEMIBOLD.into()), strong);
-    fonts
-        .families
-        .insert(FontFamily::Name(ICONS.into()), icon_family);
+    // Ninguna familia puede quedar vacía (egui no lo admite): la fuente normal cierra cada una.
+    strong.push(REGULAR.to_owned());
+    icon_family.push(REGULAR.to_owned());
+    let families = [
+        (FontFamily::Proportional, vec![REGULAR.to_owned()]),
+        (FontFamily::Monospace, vec![REGULAR.to_owned()]),
+        (FontFamily::Name(SEMIBOLD.into()), strong),
+        (FontFamily::Name(ICONS.into()), icon_family),
+    ];
+    fonts.families.extend(families);
     ctx.set_fonts(fonts);
+}
+
+fn load_first(files: &[&str]) -> Option<FontData> {
+    files.iter().find_map(|file| load_system_font(file))
 }
 
 fn load_system_font(file: &str) -> Option<FontData> {
