@@ -5,6 +5,7 @@
 
 mod elevation;
 mod known_folders;
+mod opengl;
 mod recycle_bin;
 mod win_fs;
 
@@ -14,6 +15,7 @@ use std::path::PathBuf;
 
 pub use elevation::{is_elevated, relaunch_as_admin};
 pub use known_folders::{app_data_dirs, local_app_data_dir};
+pub use opengl::probe_opengl;
 pub use recycle_bin::WindowsRecycleBin;
 pub use win_fs::WindowsFileSystem;
 

@@ -1,11 +1,13 @@
+// Plantilla: build.rs reemplaza @RAIZ@, @VERSION@ y @VERSION_COMAS@ y compila el resultado.
+// La versión sale de Cargo.toml; no la escribas a mano aquí.
 #define RT_MANIFEST 24
 
-1 ICON "assets/icon.ico"
-1 RT_MANIFEST "app.manifest"
+1 ICON "@RAIZ@/assets/icon.ico"
+1 RT_MANIFEST "@RAIZ@/app.manifest"
 
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION @VERSION_COMAS@
+PRODUCTVERSION @VERSION_COMAS@
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -15,8 +17,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "Impeque: limpiador de temporales"
       VALUE "ProductName", "Impeque"
-      VALUE "FileVersion", "0.1.0"
-      VALUE "ProductVersion", "0.1.0"
+      VALUE "FileVersion", "@VERSION@"
+      VALUE "ProductVersion", "@VERSION@"
       VALUE "OriginalFilename", "impeque.exe"
       VALUE "InternalName", "impeque"
     END
