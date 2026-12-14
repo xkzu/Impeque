@@ -88,6 +88,13 @@ Los PR de Dependabot #1, #2 y #3 (checkout v7, upload-artifact v7, gitleaks-acti
 mergearon en `dev` por encargo de Álvaro antes de promover: solo suben la versión de la acción
 y su CI pasó los 4 jobs.
 
+**`main` protegida (2026-12-14):** solo entra por PR (0 aprobaciones, para poder mergear los
+propios), con los 4 checks del CI en verde (`Formato, lints y tests`, `Cadena de suministro`,
+`Secretos (GitLeaks)`, `Build de release + MSI`); sin force-push ni borrado, y vale también para
+administradores. Sin "rama al día" (strict): al mergear con merge commit, `dev` nunca contiene
+el commit de merge de `main` y esa regla bloquearía cada promoción. Si se renombra un job del
+CI, hay que actualizar la protección o los PR quedan esperando un check que ya no existe.
+
 Cómo se publica un release (no hay workflow de tags): mergear `dev` → `main` con merge commit
 (no squash, para que no diverjan), esperar el CI de `main`, `gh run download <run> --name
 instaladores`, verificar `SHA256SUMS.txt`, `git tag -a vX.Y.Z <sha>` + push, y `gh release
@@ -161,7 +168,7 @@ Cómo regenerar los MSI de prueba: `cargo wix` con el `.exe` actual (ver README)
 Cargo.lock`.
 
 **Pendientes:** probar en un equipo sin driver OpenGL (Windows Sandbox: no está habilitado,
-requiere admin y reinicio); firma de código (SmartScreen); proteger `main`; la limpieza al
+requiere admin y reinicio); firma de código (SmartScreen); la limpieza al
 desinstalar solo cubre el perfil de quien desinstala (ver README); renombrar la carpeta local.
 
 **En `dev`, aún no en `main`:** idioma de Windows en el primer arranque (`Lang::from_windows_langid`:
